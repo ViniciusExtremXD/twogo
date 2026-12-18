@@ -6,12 +6,13 @@ Página única em que a rolagem conduz uma animação 3D contínua. HTML, CSS e 
 
 ## Roteiro
 
-| Rolagem | Capítulo | O que acontece |
+| Filme (`p` no `main.js`) | Capítulo | O que acontece |
 |---|---|---|
 | 0 a 15% | Abertura | Duas esferas de metal giram uma em volta da outra (*two*) |
 | 15 a 37% | Encontro | As duas se fundem em uma |
 | 37 a 57% | Mergulho | A câmera entra no metal e o fundo passa de escuro para claro |
 | 53 a 75% | Serviços | Quatro gotas saem do metal; cada serviço que acende devolve uma |
+| pausa em 76,8% | Médicos | O filme segura enquanto a fileira de fotos passa para o lado; a esfera rola embaixo dela |
 | 77 a 100% | Contato | A esfera pousa como o ponto final de "twogo." |
 
 A velocidade da rolagem estica o metal (*go*).
@@ -34,5 +35,6 @@ A velocidade da rolagem estica o metal (*go*).
 
 - Logo em vetor, cores e fonte da marca
 - Textos, lista de serviços, cases com números reais, fotos da equipe e clientes
+- Fileira dos médicos: as 9 médicas, com foto e especialidade, vieram dos sites da Crescer Pediatria Integrada e da Dra. Bianca. Falta a Twogo confirmar a lista e a autorização de uso das fotos aqui
 - Número do WhatsApp: o botão final abre `https://wa.me/` sem número
 - Ao aprovar, tirar o `noindex` e o aviso "Protótipo · textos provisórios" do `index.html`

@@ -5,6 +5,7 @@
  *  0.15–0.34  encontro   as duas se fundem em uma
  *  0.37–0.57  mergulho   a câmera entra no metal, a noite vira dia e ela volta
  *  0.53–0.75  serviços   quatro gotas saem do metal e cada serviço devolve uma
+ *  0.768      médicos    o filme segura enquanto a fileira de fotos passa; a esfera rola embaixo dela
  *  0.77–0.90  final      a esfera voa e pousa como o ponto de "twogo."
  *
  * A velocidade da rolagem estica o metal (go); parado, ele volta a ser esfera.
@@ -26,6 +27,14 @@ const R0 = 0.6;    // raio de cada esfera na abertura
 const RM = 0.7;    // raio da esfera fundida
 const SERVICE_AT = [0.61, 0.642, 0.674, 0.706];
 
+// a fileira dos médicos entra como uma pausa no filme: p fica parado em HOLD e u vai de 0 a 1
+const HOLD = 0.768, PEOPLE = 0.24, LENGTH = 1 + PEOPLE;
+const split = (raw) => {
+  const x = raw * LENGTH;
+  return x < HOLD ? [x, 0] : x < HOLD + PEOPLE ? [HOLD, (x - HOLD) / PEOPLE] : [x - PEOPLE, 1];
+};
+const pageOf = (go) => (go === "medicos" ? HOLD + PEOPLE / 2 : Number(go) <= HOLD ? Number(go) : Number(go) + PEOPLE) / LENGTH;
+
 function start(force) {
   // celular e tablet usam a cena leve; o computador começa na completa e troca se não acompanhar
   const light = innerWidth <= 860 || matchMedia("(pointer: coarse)").matches;
@@ -37,14 +46,16 @@ function start(force) {
     el,
     in: el.dataset.in.split(" ").map(Number),
     out: el.dataset.out.split(" ").map(Number),
-    shift: !el.classList.contains("chapter--end"),
+    clock: el.dataset.clock === "u",
+    shift: !el.matches(".chapter--end, .chapter--people"),
   }));
   const services = $$(".services li");
   const steps = $$(".steps button");
   const dot = document.querySelector(".dot");
+  const people = document.querySelector(".people"), track = document.querySelector(".track");
   const bar = document.querySelector(".bar i");
 
-  const S = { w: 1, h: 1, range: 1, wide: true, p: 0, v: 0, t: 0, scale: 1, mx: 0, my: 0, tmx: 0, tmy: 0, dot: null, visible: true };
+  const S = { w: 1, h: 1, range: 1, wide: true, raw: 0, p: 0, u: 0, travel: 0, floor: 0, v: 0, t: 0, scale: 1, mx: 0, my: 0, tmx: 0, tmy: 0, dot: null, visible: true };
   const d = new Float32Array(16);
 
   // ---------- medidas ----------
@@ -55,6 +66,9 @@ function start(force) {
     S.range = Math.max(1, document.body.scrollHeight - S.h);
     const r = dot.getBoundingClientRect();
     S.dot = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
+    const a = people.firstElementChild, z = people.lastElementChild, pad = parseFloat(getComputedStyle(people).paddingLeft);
+    S.travel = Math.max(0, z.offsetLeft + z.offsetWidth - a.offsetLeft - (S.w - 2 * pad));
+    S.floor = track.getBoundingClientRect().top;
   }
   // no celular a barra do navegador some e volta: só refaz a tela quando o tamanho muda de verdade
   let sized = "";
@@ -67,14 +81,18 @@ function start(force) {
   resize();
   addEventListener("resize", resize);
   document.fonts?.ready.then(measure);
+  // as fotos já entram carregadas no filme, sem atrasar a abertura
+  const photos = () => people.querySelectorAll("img").forEach((i) => { i.loading = "eager"; });
+  if (document.readyState === "complete") photos(); else addEventListener("load", photos, { once: true });
 
   const progress = () => clamp(scrollY / S.range);
-  S.p = progress();
+  S.raw = progress();
+  [S.p, S.u] = split(S.raw);
 
   // ---------- navegação ----------
   $$("[data-go]").forEach((el) => el.addEventListener("click", (e) => {
     e.preventDefault();
-    scrollTo({ top: Number(el.dataset.go) * S.range, behavior: "smooth" });
+    scrollTo({ top: pageOf(el.dataset.go) * S.range, behavior: "smooth" });
   }));
   addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
@@ -83,10 +101,11 @@ function start(force) {
   }, { passive: true });
 
   // ---------- textos ----------
-  function texts(p) {
+  function texts(p, u) {
     for (const c of chapters) {
-      const a = ramp(p, c.in[0], c.in[1]) || (c.in[0] < 0 ? 1 : 0);
-      const z = ramp(p, c.out[0], c.out[1]);
+      const x = c.clock ? u : p;
+      const a = ramp(x, c.in[0], c.in[1]) || (c.in[0] < 0 ? 1 : 0);
+      const z = ramp(x, c.out[0], c.out[1]);
       const o = a * (1 - z);
       c.el.style.visibility = o > 0.01 ? "visible" : "hidden";
       c.el.style.opacity = o.toFixed(3);
@@ -94,15 +113,16 @@ function start(force) {
       if (c.shift) c.el.style.transform = `translate3d(0, ${((1 - a) * 46 - z * 46).toFixed(1)}px, 0)`;
     }
     services.forEach((li, i) => li.style.setProperty("--on", ramp(p, SERVICE_AT[i] - 0.012, SERVICE_AT[i] + 0.014).toFixed(3)));
-    bar.style.setProperty("--p", p.toFixed(4));
-    const step = p < 0.17 ? 0 : p < 0.47 ? 1 : p < 0.8 ? 2 : 3;
+    people.style.setProperty("--x", `${(-S.travel * clamp((u - 0.16) / 0.64)).toFixed(1)}px`);
+    bar.style.setProperty("--p", S.raw.toFixed(4));
+    const step = p < 0.17 ? 0 : p < 0.47 ? 1 : u < 0.05 ? 2 : u < 1 ? 3 : 4;
     steps.forEach((b, i) => b.setAttribute("aria-current", i === step));
     root.classList.toggle("is-day", p > 0.472);
     root.classList.toggle("is-moving", p > 0.012);
   }
 
   // ---------- cena ----------
-  function compose(p, t) {
+  function compose(p, u, t) {
     const { w, h, wide } = S;
     const focal = h / (2 * Math.tan(Math.PI / 10)); // campo de visão de 36°
     const fit = (extent, px) => (extent * focal) / px;
@@ -118,11 +138,16 @@ function start(force) {
     const czServ = fit(1.5, size * (wide ? 0.92 : 1));
     let cz = mix(czOpen, czServ, rise);
     cz = mix(cz, 1.12, inside);
+    // médicos: a esfera encolhe e rola embaixo da fileira, da esquerda para a direita
+    const roll = ramp(u, 0, 0.12), ball = Math.min(0.062 * h, 0.085 * w);
+    cz = mix(cz, fit(RM + 0.088, ball), roll);
 
     // onde a cena fica na tela
     const open = wide ? [0.70 * w, 0.5 * h] : [0.5 * w, 0.325 * h];
     const serv = wide ? [0.275 * w, 0.5 * h] : [0.5 * w, 0.27 * h];
     let cx = mix(open[0], serv[0], rise), cy = mix(open[1], serv[1], rise);
+    cx = mix(cx, mix(0.1 * w, 0.9 * w, clamp((u - 0.06) / 0.9)), roll);
+    cy = mix(cy, S.floor - ball * 1.43, roll);
     cx = mix(cx, w / 2, Math.max(inside, fly));
     cy = mix(cy, h / 2, Math.max(inside, fly));
 
@@ -185,7 +210,7 @@ function start(force) {
       day: ramp(p, 0.455, 0.49),
       gloss: ramp(p, 0.455, 0.49) * (1 - ramp(p, 0.495, 0.56)), // clarão no mergulho; fora dele, cromo escuro
       wob: bump(merge) * 1.1 + inside * 0.35,
-      envX: S.mx * 0.9 + p * 1.6 - rise * 0.9, envY: S.my * 0.5,
+      envX: S.mx * 0.9 + p * 1.6 - rise * 0.9 + u * 5, envY: S.my * 0.5,
       shadow: rise * (1 - fly),
       bounce: S.w > 860,
     };
@@ -209,15 +234,16 @@ function start(force) {
       scene.resize(S.w, S.h, S.scale);
     }
 
-    const prev = S.p;
-    S.p += (progress() - S.p) * (1 - Math.exp(-dt * (light ? 9 : 5.5))); // no dedo, resposta mais direta
-    if (Math.abs(progress() - S.p) < 0.00005) S.p = progress();
-    S.v += ((S.p - prev) / dt - S.v) * (1 - Math.exp(-dt * 9));
+    const prev = S.raw, to = progress();
+    S.raw += (to - S.raw) * (1 - Math.exp(-dt * (light ? 9 : 5.5))); // no dedo, resposta mais direta
+    if (Math.abs(to - S.raw) < 0.00005) S.raw = to;
+    [S.p, S.u] = split(S.raw);
+    S.v += ((S.raw - prev) * LENGTH / dt - S.v) * (1 - Math.exp(-dt * 9));
     S.mx += (S.tmx - S.mx) * (1 - Math.exp(-dt * 3));
     S.my += (S.tmy - S.my) * (1 - Math.exp(-dt * 3));
 
-    texts(S.p);
-    scene.draw(compose(S.p, S.t));
+    texts(S.p, S.u);
+    scene.draw(compose(S.p, S.u, S.t));
     root.classList.add("is-ready");
     raf = requestAnimationFrame(frame);
   }
