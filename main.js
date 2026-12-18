@@ -1,0 +1,225 @@
+/**
+ * O roteiro: a rolagem (0 a 1) conduz câmera, luz, metal e textos.
+ *
+ *  0.00–0.15  abertura   duas esferas giram uma em volta da outra (two)
+ *  0.15–0.34  encontro   as duas se fundem em uma
+ *  0.37–0.57  mergulho   a câmera entra no metal, a noite vira dia e ela volta
+ *  0.53–0.75  serviços   quatro gotas saem do metal e cada serviço devolve uma
+ *  0.77–0.90  final      a esfera voa e pousa como o ponto de "twogo."
+ *
+ * A velocidade da rolagem estica o metal (go); parado, ele volta a ser esfera.
+ */
+import { createScene } from "./scene.js";
+
+const root = document.documentElement;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a, b, t) => a + (b - a) * t;
+const ramp = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const bump = (t) => 4 * t * (1 - t);
+
+const R0 = 0.6;    // raio de cada esfera na abertura
+const RM = 0.7;    // raio da esfera fundida
+const SERVICE_AT = [0.61, 0.642, 0.674, 0.706];
+
+function start() {
+  const scene = createScene(document.querySelector(".scene"));
+  if (!scene) return; // sem WebGL2: fica a versão empilhada
+
+  root.classList.add("is-live");
+  const chapters = $$(".chapter").map((el) => ({
+    el,
+    in: el.dataset.in.split(" ").map(Number),
+    out: el.dataset.out.split(" ").map(Number),
+    shift: !el.classList.contains("chapter--end"),
+  }));
+  const services = $$(".services li");
+  const steps = $$(".steps button");
+  const dot = document.querySelector(".dot");
+  const bar = document.querySelector(".bar i");
+
+  const S = { w: 1, h: 1, wide: true, p: 0, v: 0, t: 0, scale: 1, max: 1, mx: 0, my: 0, tmx: 0, tmy: 0, dot: null, visible: true };
+  const d = new Float32Array(16);
+
+  // ---------- medidas ----------
+  function measure() {
+    S.w = innerWidth;
+    S.h = scene.canvas.clientHeight || innerHeight;
+    S.wide = S.w > 860;
+    const r = dot.getBoundingClientRect();
+    S.dot = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
+  }
+  function resize() {
+    S.max = Math.min(devicePixelRatio || 1, 1.5);
+    S.scale = Math.min(S.scale, S.max);
+    measure();
+    scene.resize(S.w, S.h, S.scale);
+  }
+  S.scale = Math.min(devicePixelRatio || 1, 1.5);
+  resize();
+  addEventListener("resize", resize);
+  document.fonts?.ready.then(measure);
+
+  const progress = () => clamp(scrollY / Math.max(1, document.body.scrollHeight - innerHeight));
+  S.p = progress();
+
+  // ---------- navegação ----------
+  $$("[data-go]").forEach((el) => el.addEventListener("click", (e) => {
+    e.preventDefault();
+    scrollTo({ top: Number(el.dataset.go) * (document.body.scrollHeight - innerHeight), behavior: "smooth" });
+  }));
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    S.tmx = e.clientX / S.w - 0.5;
+    S.tmy = e.clientY / S.h - 0.5;
+  }, { passive: true });
+
+  // ---------- textos ----------
+  function texts(p) {
+    for (const c of chapters) {
+      const a = ramp(p, c.in[0], c.in[1]) || (c.in[0] < 0 ? 1 : 0);
+      const z = ramp(p, c.out[0], c.out[1]);
+      const o = a * (1 - z);
+      c.el.style.visibility = o > 0.01 ? "visible" : "hidden";
+      c.el.style.opacity = o.toFixed(3);
+      c.el.inert = o < 0.5;
+      if (c.shift) c.el.style.transform = `translate3d(0, ${((1 - a) * 46 - z * 46).toFixed(1)}px, 0)`;
+    }
+    services.forEach((li, i) => li.style.setProperty("--on", ramp(p, SERVICE_AT[i] - 0.012, SERVICE_AT[i] + 0.014).toFixed(3)));
+    bar.style.setProperty("--p", p.toFixed(4));
+    const step = p < 0.17 ? 0 : p < 0.47 ? 1 : p < 0.8 ? 2 : 3;
+    steps.forEach((b, i) => b.setAttribute("aria-current", i === step));
+    root.classList.toggle("is-day", p > 0.472);
+    root.classList.toggle("is-moving", p > 0.012);
+  }
+
+  // ---------- cena ----------
+  function compose(p, t) {
+    const { w, h, wide } = S;
+    const focal = h / (2 * Math.tan(Math.PI / 10)); // campo de visão de 36°
+    const fit = (extent, px) => (extent * focal) / px;
+    const size = wide ? Math.min(0.265 * w, 0.40 * h) : Math.min(0.43 * w, 0.228 * h);
+
+    const merge = ramp(p, 0.15, 0.34);
+    const dive = ramp(p, 0.37, 0.455), rise = ramp(p, 0.49, 0.575);
+    const inside = dive * (1 - rise);
+    const fly = ramp(p, 0.77, 0.895);
+
+    // câmera
+    const czOpen = fit(1.36, size) * mix(1.04, 0.9, ramp(p, 0, 0.34));
+    const czServ = fit(1.5, size * (wide ? 0.92 : 1));
+    let cz = mix(czOpen, czServ, rise);
+    cz = mix(cz, 1.12, inside);
+
+    // onde a cena fica na tela
+    const open = wide ? [0.70 * w, 0.5 * h] : [0.5 * w, 0.325 * h];
+    const serv = wide ? [0.275 * w, 0.5 * h] : [0.5 * w, 0.27 * h];
+    let cx = mix(open[0], serv[0], rise), cy = mix(open[1], serv[1], rise);
+    cx = mix(cx, w / 2, Math.max(inside, fly));
+    cy = mix(cy, h / 2, Math.max(inside, fly));
+
+    // as duas esferas (two)
+    const ang = 0.42 + 0.5 * Math.sin(t * 0.45) + p * 8; // balança, sem uma esconder a outra
+    const sep = (0.74 + 0.07 * Math.sin(t * 0.9)) * (1 - merge);
+    const orb = [Math.cos(ang) * sep, Math.sin(ang) * sep * 0.34, Math.sin(ang) * sep * 0.94];
+    const k = mix(0.2, 0.22, merge) + 0.36 * bump(merge);
+    const bob = Math.sin(t * 0.8) * 0.035 * (1 - fly);
+
+    // gotas: saem do metal depois do mergulho e voltam uma a uma
+    const out = ramp(p, 0.545, 0.605);
+    let eaten = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = ramp(p, SERVICE_AT[i] - 0.005, SERVICE_AT[i] + 0.03);
+      eaten += a;
+      const f = i * Math.PI / 2 + t * 0.3 + p * 9, rad = 1.22 * out * (1 - a);
+      d[i * 4] = Math.cos(f) * rad;
+      d[i * 4 + 1] = Math.sin(f) * rad * 0.62 + Math.sin(t * 0.7 + i * 2.1) * 0.06 * out * (1 - a);
+      d[i * 4 + 2] = Math.sin(f) * rad * 0.55;
+      d[i * 4 + 3] = mix(0.2, 0.06, a);
+    }
+
+    // esfera principal, até virar o ponto final
+    const target = [(S.dot.x - cx) / focal * cz, (cy - S.dot.y) / focal * cz, 0];
+    const rDot = (S.dot.r / focal) * cz;
+    let r = mix(mix(R0, RM, merge), RM + 0.022 * eaten, rise);
+    r = mix(r, rDot, fly);
+    const m = [0, 1, 2].map((i) => mix(orb[i], target[i], fly));
+    m[1] += bob + Math.sin(fly * Math.PI) * 0.5;
+
+    // esticada pela velocidade (go), com volume mais ou menos constante
+    const lean = Math.min(Math.abs(S.v) * 1.15, 0.5) * mix(0.35, 1, merge) * (1 - inside);
+    const half = lean * r / RM;
+    r /= Math.sqrt(1 + 0.75 * (half / r));
+    const dir = fly > 0 ? [0.86, -0.5, 0] : [0.97, 0.2, 0.12];
+
+    const b = merge >= 1 ? [m[0], m[1], m[2], r] : [-orb[0], -orb[1] + bob, -orb[2], R0];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] += m[j];
+
+    // volume que envolve tudo, para o shader pular o fundo
+    let bound = half + r;
+    bound = Math.max(bound, Math.hypot(b[0] - m[0], b[1] - m[1], b[2] - m[2]) + b[3]);
+    if (out > 0) bound = Math.max(bound, 1.22 * out * 1.05 + 0.26);
+    bound += 0.12 * Math.max(k, 0.2);
+
+    return {
+      w, h, cx, cy, focal, cz, t,
+      a0: [m[0] - dir[0] * half, m[1] - dir[1] * half, m[2] - dir[2] * half, r],
+      a1: [m[0] + dir[0] * half, m[1] + dir[1] * half, m[2] + dir[2] * half, r],
+      b, d, k: merge >= 1 ? 0 : k, kd: 0.2 * (1 - fly) * (p > 0.53 ? 1 : 0),
+      bound: [m[0], m[1], m[2], bound],
+      day: ramp(p, 0.455, 0.49),
+      gloss: ramp(p, 0.455, 0.49) * (1 - ramp(p, 0.495, 0.56)), // clarão no mergulho; fora dele, cromo escuro
+      wob: bump(merge) * 1.1 + inside * 0.35,
+      envX: S.mx * 0.9 + p * 1.6 - rise * 0.9, envY: S.my * 0.5,
+      shadow: rise * (1 - fly),
+      bounce: S.w > 860,
+    };
+  }
+
+  // ---------- quadro ----------
+  let last = 0, slow = 0, raf = 0;
+  function frame(now) {
+    raf = 0;
+    if (document.hidden) return;
+    const ms = last ? now - last : 16, dt = Math.min(0.05, ms / 1000);
+    last = now;
+    S.t += dt;
+
+    // qualidade adaptativa: baixa a resolução se o aparelho não acompanhar
+    if (ms > 27 && ms < 250) slow++; else slow = Math.max(0, slow - 0.5);
+    if (slow > 18 && S.scale > 0.5) { S.scale = Math.max(0.5, S.scale * 0.82); slow = 0; scene.resize(S.w, S.h, S.scale); }
+
+    const prev = S.p;
+    S.p += (progress() - S.p) * (1 - Math.exp(-dt * 5.5));
+    if (Math.abs(progress() - S.p) < 0.00005) S.p = progress();
+    S.v += ((S.p - prev) / dt - S.v) * (1 - Math.exp(-dt * 9));
+    S.mx += (S.tmx - S.mx) * (1 - Math.exp(-dt * 3));
+    S.my += (S.tmy - S.my) * (1 - Math.exp(-dt * 3));
+
+    texts(S.p);
+    scene.draw(compose(S.p, S.t));
+    root.classList.add("is-ready");
+    raf = requestAnimationFrame(frame);
+  }
+  const wake = () => { if (!raf && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } };
+  document.addEventListener("visibilitychange", wake);
+  scene.onLost(() => { cancelAnimationFrame(raf); root.classList.remove("is-live", "is-ready", "is-day"); });
+  wake();
+}
+
+// Quem desliga animações no aparelho vê a versão parada, com um botão para ligar o filme.
+const KEY = "twogo-movimento";
+const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+if (!reduced.matches || saved() === "1" || /[?&]movimento=1/.test(location.search)) start();
+else {
+  const b = document.querySelector(".motion");
+  b.hidden = false;
+  b.addEventListener("click", () => {
+    try { localStorage.setItem(KEY, "1"); } catch { /* navegação privada */ }
+    b.hidden = true;
+    scrollTo(0, 0);
+    start();
+  });
+}

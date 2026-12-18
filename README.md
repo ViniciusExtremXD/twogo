@@ -1,0 +1,35 @@
+# Twogo · protótipo do site
+
+Página única em que a rolagem conduz uma animação 3D contínua. HTML, CSS e JavaScript puros, com WebGL2 sem bibliotecas e sem etapa de build.
+
+**No ar:** https://viniciusextremxd.github.io/twogo/ (cada push na `main` publica)
+
+## Roteiro
+
+| Rolagem | Capítulo | O que acontece |
+|---|---|---|
+| 0 a 15% | Abertura | Duas esferas de metal giram uma em volta da outra (*two*) |
+| 15 a 37% | Encontro | As duas se fundem em uma |
+| 37 a 57% | Mergulho | A câmera entra no metal e o fundo passa de escuro para claro |
+| 53 a 75% | Serviços | Quatro gotas saem do metal; cada serviço que acende devolve uma |
+| 77 a 100% | Contato | A esfera pousa como o ponto final de "twogo." |
+
+A velocidade da rolagem estica o metal (*go*).
+
+## Arquivos
+
+- `main.js`: roteiro (tempos, câmera, textos, navegação)
+- `scene.js`: cena 3D (shader) e luz do estúdio
+- `styles.css`: com a cena ligada (`html.is-live`) tudo fica fixo; sem ela, seções empilhadas
+
+## Acessibilidade e desempenho
+
+- Sem WebGL2 ou com "reduzir movimento" ligado no aparelho, abre a versão parada, com o botão "Ver com movimento". `?movimento=1` força o filme.
+- A resolução da cena cai sozinha se o aparelho não acompanhar, e a cena para com a aba escondida.
+
+## Provisório (falta o material da Twogo)
+
+- Logo em vetor, cores e fonte da marca
+- Textos, lista de serviços, cases com números reais, fotos da equipe e clientes
+- Número do WhatsApp: o botão final abre `https://wa.me/` sem número
+- Ao aprovar, tirar o `noindex` e o aviso "Protótipo · textos provisórios" do `index.html`

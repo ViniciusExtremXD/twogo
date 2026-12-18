@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Twogo · Agência de marketing e publicidade</title>
+  <meta name="description" content="Protótipo do site da Twogo, agência de marketing e publicidade.">
+  <!-- Protótipo com textos provisórios: fora do Google até a aprovação -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:title" content="Twogo · Marketing que sai do lugar">
+  <meta property="og:description" content="Protótipo do site: role a página e o metal conta a história.">
+  <meta property="og:image" content="https://viniciusextremxd.github.io/twogo/og.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%230b0b0c'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23f1efea'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contato">Ir para o contato</a>
+  <canvas class="scene" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <a class="brand" href="#abertura" data-go="0" aria-label="Twogo, voltar ao início">twogo.</a>
+    <a class="btn btn--line" href="#contato" data-go="1">Fale com a gente</a>
+  </header>
+
+  <main class="film">
+    <section class="chapter chapter--left on-dark" id="abertura" data-in="-1 -1" data-out="0.10 0.15">
+      <h1>Marketing que <em>sai do lugar.</em></h1>
+      <p class="lead">A Twogo é uma agência de marketing e publicidade para marcas que querem ser vistas, lembradas e escolhidas.</p>
+      <button type="button" class="btn btn--line motion" hidden>Ver com movimento</button>
+    </section>
+
+    <section class="chapter chapter--left on-dark" id="encontro" data-in="0.20 0.25" data-out="0.345 0.385">
+      <h2>Dois lados, <em>um só movimento.</em></h2>
+      <p class="lead">De um lado, a ideia que chama atenção. Do outro, a estratégia que faz vender. Quando os dois se encontram, a marca anda.</p>
+    </section>
+
+    <section class="chapter chapter--right on-light" id="servicos" data-in="0.555 0.60" data-out="0.745 0.785">
+      <h2>Tudo entra <em>no mesmo ritmo.</em></h2>
+      <ul class="services">
+        <li><strong>Estratégia de marca</strong><span>O que dizer, para quem e por quê.</span></li>
+        <li><strong>Conteúdo e redes sociais</strong><span>Da ideia ao post publicado.</span></li>
+        <li><strong>Anúncios pagos</strong><span>Verba no lugar certo, no Google e na Meta.</span></li>
+        <li><strong>Sites</strong><span>Páginas rápidas, feitas para converter.</span></li>
+      </ul>
+    </section>
+
+    <section class="chapter chapter--end on-light" id="contato" data-in="0.83 0.89" data-out="2 2">
+      <div class="end">
+        <p class="wordmark"><span class="sr">twogo.</span><span aria-hidden="true">twogo<i class="dot"></i></span></p>
+        <div class="end-row">
+          <p>Sua marca, parada ou em movimento?</p>
+          <a class="btn btn--solid" href="https://wa.me/" target="_blank" rel="noopener">Chamar no WhatsApp</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="steps" aria-label="Capítulos">
+    <button type="button" data-go="0">Abertura</button>
+    <button type="button" data-go="0.30">Encontro</button>
+    <button type="button" data-go="0.67">Serviços</button>
+    <button type="button" data-go="1">Contato</button>
+  </nav>
+  <div class="bar" aria-hidden="true"><i></i></div>
+  <p class="hint" aria-hidden="true">Role a página</p>
+  <p class="proto">Protótipo · textos provisórios</p>
+</body>
+</html>
