@@ -19,13 +19,15 @@ A velocidade da rolagem estica o metal (*go*).
 ## Arquivos
 
 - `main.js`: roteiro (tempos, câmera, textos, navegação)
-- `scene.js`: cena 3D (shader) e luz do estúdio
+- `scene.js`: cena 3D completa (computador), com a forma, a luz e o fundo que a leve também usa
+- `scene-lite.js`: a mesma cena em malha, para celular, tablet e computador que não acompanha
 - `styles.css`: com a cena ligada (`html.is-live`) tudo fica fixo; sem ela, seções empilhadas
 
 ## Acessibilidade e desempenho
 
 - Sem placa de vídeo, sem WebGL2 ou com "reduzir movimento" ligado no aparelho, abre a versão parada, com o botão "Ver com movimento". `?movimento=1` força o filme.
 - O PageSpeed roda sem placa de vídeo, então mede a versão parada; a nota de SEO fica baixa enquanto houver `noindex`.
+- Celular e tablet abrem a cena leve e um filme mais curto. O computador começa na completa e passa para a leve se engasgar.
 - A resolução da cena cai sozinha se o aparelho não acompanhar, e a cena para com a aba escondida.
 
 ## Provisório (falta o material da Twogo)

@@ -10,9 +10,11 @@
  * A velocidade da rolagem estica o metal (go); parado, ele volta a ser esfera.
  */
 import { createScene } from "./scene.js";
+import { createLite } from "./scene-lite.js";
 
 const root = document.documentElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const stacked = matchMedia("(max-width: 860px) and (orientation: portrait)"); // metal em cima, texto embaixo
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -25,7 +27,9 @@ const RM = 0.7;    // raio da esfera fundida
 const SERVICE_AT = [0.61, 0.642, 0.674, 0.706];
 
 function start(force) {
-  const scene = createScene(document.querySelector(".scene"), force);
+  // celular e tablet usam a cena leve; o computador começa na completa e troca se não acompanhar
+  const light = innerWidth <= 860 || matchMedia("(pointer: coarse)").matches;
+  let scene = (light ? createLite : createScene)(document.querySelector(".scene"), force);
   if (!scene) return false; // sem WebGL2 ou sem placa de vídeo: fica a versão empilhada
 
   root.classList.add("is-live");
@@ -40,35 +44,37 @@ function start(force) {
   const dot = document.querySelector(".dot");
   const bar = document.querySelector(".bar i");
 
-  const S = { w: 1, h: 1, wide: true, p: 0, v: 0, t: 0, scale: 1, max: 1, mx: 0, my: 0, tmx: 0, tmy: 0, dot: null, visible: true };
+  const S = { w: 1, h: 1, range: 1, wide: true, p: 0, v: 0, t: 0, scale: 1, mx: 0, my: 0, tmx: 0, tmy: 0, dot: null, visible: true };
   const d = new Float32Array(16);
 
   // ---------- medidas ----------
   function measure() {
     S.w = innerWidth;
     S.h = scene.canvas.clientHeight || innerHeight;
-    S.wide = S.w > 860;
+    S.wide = !stacked.matches;
+    S.range = Math.max(1, document.body.scrollHeight - S.h);
     const r = dot.getBoundingClientRect();
     S.dot = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
   }
+  // no celular a barra do navegador some e volta: só refaz a tela quando o tamanho muda de verdade
+  let sized = "";
   function resize() {
-    S.max = Math.min(devicePixelRatio || 1, 1.5);
-    S.scale = Math.min(S.scale, S.max);
     measure();
-    scene.resize(S.w, S.h, S.scale);
+    const now = `${S.w}x${S.h}`;
+    if (now !== sized) { sized = now; scene.resize(S.w, S.h, S.scale); }
   }
-  S.scale = Math.min(devicePixelRatio || 1, 1.5);
+  S.scale = Math.min(devicePixelRatio || 1, scene.lite ? 2 : 1.5);
   resize();
   addEventListener("resize", resize);
   document.fonts?.ready.then(measure);
 
-  const progress = () => clamp(scrollY / Math.max(1, document.body.scrollHeight - innerHeight));
+  const progress = () => clamp(scrollY / S.range);
   S.p = progress();
 
   // ---------- navegação ----------
   $$("[data-go]").forEach((el) => el.addEventListener("click", (e) => {
     e.preventDefault();
-    scrollTo({ top: Number(el.dataset.go) * (document.body.scrollHeight - innerHeight), behavior: "smooth" });
+    scrollTo({ top: Number(el.dataset.go) * S.range, behavior: "smooth" });
   }));
   addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
@@ -129,7 +135,7 @@ function start(force) {
 
     // gotas: saem do metal depois do mergulho e voltam uma a uma
     const out = ramp(p, 0.545, 0.605);
-    let eaten = 0;
+    let eaten = 0, n = 0;
     for (let i = 0; i < 4; i++) {
       const a = ramp(p, SERVICE_AT[i] - 0.005, SERVICE_AT[i] + 0.03);
       eaten += a;
@@ -155,7 +161,14 @@ function start(force) {
     const dir = fly > 0 ? [0.86, -0.5, 0] : [0.97, 0.2, 0.12];
 
     const b = merge >= 1 ? [m[0], m[1], m[2], r] : [-orb[0], -orb[1] + bob, -orb[2], R0];
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] += m[j];
+    // só vão para a placa as gotas que encostam na superfície ou já saíram dela
+    const kd = 0.2 * (1 - fly) * (p > 0.53 ? 1 : 0);
+    for (let i = 0; i < 4; i++) {
+      const g = d.slice(i * 4, i * 4 + 4);
+      if (!kd || Math.hypot(g[0], g[1], g[2]) + g[3] + kd < r) continue;
+      for (let j = 0; j < 3; j++) g[j] += m[j];
+      d.set(g, n++ * 4);
+    }
 
     // volume que envolve tudo, para o shader pular o fundo
     let bound = half + r;
@@ -167,7 +180,7 @@ function start(force) {
       w, h, cx, cy, focal, cz, t,
       a0: [m[0] - dir[0] * half, m[1] - dir[1] * half, m[2] - dir[2] * half, r],
       a1: [m[0] + dir[0] * half, m[1] + dir[1] * half, m[2] + dir[2] * half, r],
-      b, d, k: merge >= 1 ? 0 : k, kd: 0.2 * (1 - fly) * (p > 0.53 ? 1 : 0),
+      b, d, n, k: merge >= 1 ? 0 : k, kd,
       bound: [m[0], m[1], m[2], bound],
       day: ramp(p, 0.455, 0.49),
       gloss: ramp(p, 0.455, 0.49) * (1 - ramp(p, 0.495, 0.56)), // clarão no mergulho; fora dele, cromo escuro
@@ -189,10 +202,15 @@ function start(force) {
 
     // qualidade adaptativa: baixa a resolução se o aparelho não acompanhar
     if (ms > 27) slow += ms > 120 ? 6 : 1; else slow = Math.max(0, slow - 0.5);
-    if (slow > 18 && S.scale > 0.4) { S.scale = Math.max(0.4, S.scale * 0.82); slow = 0; scene.resize(S.w, S.h, S.scale); }
+    if (slow > 18 && S.scale > 0.5) {
+      slow = 0;
+      S.scale *= 0.82;
+      if (!scene.lite && S.scale < 0.85) swap(); // o computador não acompanha: passa para a cena leve
+      scene.resize(S.w, S.h, S.scale);
+    }
 
     const prev = S.p;
-    S.p += (progress() - S.p) * (1 - Math.exp(-dt * 5.5));
+    S.p += (progress() - S.p) * (1 - Math.exp(-dt * (light ? 9 : 5.5))); // no dedo, resposta mais direta
     if (Math.abs(progress() - S.p) < 0.00005) S.p = progress();
     S.v += ((S.p - prev) / dt - S.v) * (1 - Math.exp(-dt * 9));
     S.mx += (S.tmx - S.mx) * (1 - Math.exp(-dt * 3));
@@ -205,7 +223,17 @@ function start(force) {
   }
   const wake = () => { if (!raf && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } };
   document.addEventListener("visibilitychange", wake);
-  scene.onLost(() => { cancelAnimationFrame(raf); root.classList.remove("is-live", "is-ready", "is-day"); });
+  const lost = () => { cancelAnimationFrame(raf); raf = -1; root.classList.remove("is-live", "is-ready", "is-day"); };
+  scene.onLost(lost);
+  function swap() {
+    const old = scene.canvas, next = old.cloneNode();
+    const lite = createLite(next, true);
+    if (!lite) return;
+    old.replaceWith(next);
+    scene = lite;
+    S.scale = Math.min(devicePixelRatio || 1, 1.5);
+    lite.onLost(lost);
+  }
   wake();
   return true;
 }

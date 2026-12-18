@@ -120,7 +120,13 @@ h1 em, h2 em { display: block; font-family: var(--serif); font-style: italic; fo
 .is-live .hint { display: block; position: fixed; z-index: 4; left: 50%; bottom: 32px; translate: -50% 0; font-size: 15px; transition: opacity .3s; }
 .is-live.is-moving .hint { opacity: 0; }
 
-@media (max-width: 860px) {
+/* no toque o filme é mais curto: menos rolagem entre um texto e outro */
+@media (max-width: 860px), (pointer: coarse) {
+  .is-live body { height: 580vh; height: 580lvh; }
+  .is-live .services li { opacity: calc(.5 + .5 * var(--on, 0)); }
+}
+/* em pé: metal em cima, texto embaixo (a mesma condição está no main.js) */
+@media (max-width: 860px) and (orientation: portrait) {
   h1 { font-size: clamp(44px, 10vw, 88px); }
   h2 { font-size: clamp(38px, 8.6vw, 76px); }
   .lead { font-size: clamp(17px, 2.4vw, 22px); }
@@ -136,6 +142,25 @@ h1 em, h2 em { display: block; font-family: var(--serif); font-style: italic; fo
   .services li { padding: 9px 0; }
   .services strong { font-size: clamp(20px, 2.9vw, 26px); }
 }
-@media (max-width: 860px) and (max-height: 700px) {
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 700px) {
   .services span { display: none; }
+}
+/* celular deitado: lado a lado, como no computador, só que baixo */
+@media (orientation: landscape) and (max-height: 520px) {
+  h1 { font-size: clamp(34px, 11vh, 56px); }
+  h2 { font-size: clamp(30px, 9.6vh, 50px); }
+  .lead { margin-top: 14px; font-size: 16px; }
+  .motion { margin-top: 18px; }
+  .services { margin-top: 12px; }
+  .is-live .services li { padding: 6px 0; }
+  .services strong { font-size: 19px; }
+  .services span { display: none; }
+  .is-live .chapter--left { padding-top: 56px; }
+  .is-live .chapter--right { padding-top: 84px; }
+  .is-live .chapter--end { padding: 56px 0 0; }
+  .wordmark { font-size: min(28vw, 46vh); }
+  .end-row { margin-top: calc(min(28vw, 46vh) * .27); }
+  .btn--solid { min-height: 48px; }
+  .is-live .steps, .is-live .hint { display: none; }
+  .proto { bottom: 14px; font-size: 12px; }
 }

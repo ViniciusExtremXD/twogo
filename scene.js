@@ -15,25 +15,17 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-const FRAG = `#version 300 es
-precision highp float;
-uniform vec2 uCenter;   // onde a origem da cena cai na tela (px, origem embaixo)
-uniform float uFocal;   // distância focal em px
-uniform float uCz;      // distância da câmera
+// ---------- GLSL que esta cena divide com a leve (scene-lite.js) ----------
+
+// a forma: peças fundidas por smooth-min
+export const SHAPE = `
 uniform vec4 uA0, uA1;  // cápsula principal: ponta a (xyz, raio) e ponta b
 uniform vec4 uB;        // segunda esfera
 uniform vec4 uD[4];     // gotas
+uniform int uN;         // quantas gotas estão fora do metal
 uniform vec2 uK;        // fusão: A com B, gotas
-uniform vec4 uBound;    // esfera que envolve tudo (pula o fundo)
-uniform float uDay;     // fundo: 0 noite, 1 dia
-uniform float uGloss;   // reflexo: 0 cromo escuro, 1 cromo claro
 uniform float uWob;     // ondulação na fusão
 uniform float uT;
-uniform vec2 uEnv;      // gira o estúdio com o mouse
-uniform float uShadow;
-uniform float uBounce;  // 1: reflexo de uma peça na outra
-out vec4 o;
-
 float smin(float a, float b, float k) {
   if (k < 1e-4) return min(a, b);
   float h = max(k - abs(a - b), 0.0) / k;
@@ -46,16 +38,17 @@ float cap(vec3 p, vec3 a, vec3 b, float r) {
 }
 float map(vec3 p) {
   float d = cap(p, uA0.xyz, uA1.xyz, uA0.w);
-  d = smin(d, length(p - uB.xyz) - uB.w, uK.x);
-  for (int i = 0; i < 4; i++) d = smin(d, length(p - uD[i].xyz) - uD[i].w, uK.y);
+  if (uK.x > 0.0) d = smin(d, length(p - uB.xyz) - uB.w, uK.x);
+  for (int i = 0; i < uN; i++) d = smin(d, length(p - uD[i].xyz) - uD[i].w, uK.y);
   if (uWob > 0.001) d += uWob * 0.03 * sin(7.0 * p.x + uT * 2.6) * sin(6.0 * p.y - uT * 2.1) * sin(6.5 * p.z + uT * 1.7);
   return d;
 }
-vec3 nrm(vec3 p) {
-  vec2 e = vec2(1.0, -1.0) * 0.0012;
-  return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
-}
+`;
 
+// a luz: estúdio procedural visto pelo reflexo
+export const STUDIO = `
+uniform float uGloss;   // reflexo: 0 cromo escuro, 1 cromo claro
+uniform vec2 uEnv;      // gira o estúdio com o mouse
 // luz retangular do estúdio, vista pela direção do reflexo
 float box(vec3 d, vec3 t, vec2 s, float soft) {
   float f = dot(d, t);
@@ -89,7 +82,52 @@ vec3 studio(vec3 d) {
   day += top * 0.9;
   return mix(night, day, uGloss);
 }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uT) * 43758.5453); }
+vec3 tone(vec3 c) {
+  c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); // ACES aproximado
+  return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+`;
+
+// grão sem seno, barato no celular
+export const GRAIN = `
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx + fract(uT) * 61.0) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+`;
+
+// o fundo: papel claro ou preto de estúdio, com um respiro de luz atrás da peça e a sombra no chão
+export const BACK = `
+uniform vec4 uBound;    // esfera que envolve tudo
+uniform float uDay;     // fundo: 0 noite, 1 dia
+uniform float uShadow;
+vec3 back(vec2 uv, vec3 ro, vec3 rd) {
+  vec2 g = uv - uBound.xy / max(uCz, 0.01);
+  float glow = exp(-dot(g, g) * 5.0);
+  vec3 bg = mix(vec3(0.043, 0.043, 0.047) + glow * 0.045, vec3(0.945, 0.937, 0.918) + glow * 0.03, uDay);
+  if (rd.y < -0.001 && uShadow > 0.001) {
+    vec3 c = (uA0.xyz + uA1.xyz) * 0.5;
+    float fy = c.y - uA0.w - 0.34, s = uA0.w * 1.15 + length(uA1.xyz - uA0.xyz) * 0.5;
+    vec3 q = ro + rd * (fy / rd.y) - c;
+    bg *= 1.0 - uShadow * 0.34 * exp(-dot(q.xz, q.xz) / (s * s));
+  }
+  return bg;
+}
+`;
+
+const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uCenter;   // onde a origem da cena cai na tela (px, origem embaixo)
+uniform float uFocal;   // distância focal em px
+uniform float uCz;      // distância da câmera
+uniform float uBounce;  // 1: reflexo de uma peça na outra
+out vec4 o;
+${SHAPE}${STUDIO}${GRAIN}${BACK}
+vec3 nrm(vec3 p) {
+  vec2 e = vec2(1.0, -1.0) * 0.0012;
+  return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
+}
 
 vec3 shade(vec3 p, vec3 rd) {
   vec3 n = nrm(p), r = reflect(rd, n);
@@ -108,24 +146,14 @@ vec3 shade(vec3 p, vec3 rd) {
   if (!hit) c = studio(r);
   float f = pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
   c *= mix(0.88, 1.0, f);
-  c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); // ACES aproximado
-  return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+  return tone(c);
 }
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - uCenter) / uFocal;
   vec3 ro = vec3(0.0, 0.0, uCz), rd = normalize(vec3(uv, -1.0));
 
-  // fundo: papel claro ou preto de estúdio, com um respiro de luz atrás da peça
-  vec2 g = uv - uBound.xy / max(uCz, 0.01);
-  float glow = exp(-dot(g, g) * 5.0);
-  vec3 bg = mix(vec3(0.043, 0.043, 0.047) + glow * 0.045, vec3(0.945, 0.937, 0.918) + glow * 0.03, uDay);
-  if (rd.y < -0.001 && uShadow > 0.001) {
-    vec3 c = (uA0.xyz + uA1.xyz) * 0.5;
-    float fy = c.y - uA0.w - 0.34, s = uA0.w * 1.15 + length(uA1.xyz - uA0.xyz) * 0.5;
-    vec3 q = ro + rd * (fy / rd.y) - c;
-    bg *= 1.0 - uShadow * 0.34 * exp(-dot(q.xz, q.xz) / (s * s));
-  }
+  vec3 bg = back(uv, ro, rd);
   vec3 col = bg;
 
   vec3 oc = ro - uBound.xyz;
@@ -149,14 +177,17 @@ void main() {
   o = vec4(col, 1.0);
 }`;
 
+// nem todo navegador avisa que está desenhando pelo processador: confere pelo nome da placa
+export function gpuOk(gl, force) {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return force || !/swiftshader|llvmpipe|software|basic render/i.test(gpu);
+}
+
 // force: aceita até desenho sem placa de vídeo (lento), quando a pessoa pede o filme
 export function createScene(canvas, force) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !force });
-  if (!gl) return null;
-  // nem todo navegador avisa que está desenhando pelo processador: confere pelo nome da placa
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
-  const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  if (!force && /swiftshader|llvmpipe|software|basic render/i.test(gpu)) return null;
+  if (!gl || !gpuOk(gl, force)) return null;
 
   const compile = (type, src) => {
     const s = gl.createShader(type);
@@ -176,7 +207,7 @@ export function createScene(canvas, force) {
   gl.useProgram(prog);
   gl.bindVertexArray(gl.createVertexArray());
   const U = {};
-  for (const n of ["uCenter", "uFocal", "uCz", "uA0", "uA1", "uB", "uD", "uK", "uBound", "uDay", "uGloss", "uWob", "uT", "uEnv", "uShadow", "uBounce"]) {
+  for (const n of ["uCenter", "uFocal", "uCz", "uA0", "uA1", "uB", "uD", "uN", "uK", "uBound", "uDay", "uGloss", "uWob", "uT", "uEnv", "uShadow", "uBounce"]) {
     U[n] = gl.getUniformLocation(prog, n);
   }
 
@@ -197,6 +228,7 @@ export function createScene(canvas, force) {
       gl.uniform4fv(U.uA1, f.a1);
       gl.uniform4fv(U.uB, f.b);
       gl.uniform4fv(U.uD, f.d);
+      gl.uniform1i(U.uN, f.n);
       gl.uniform2f(U.uK, f.k, f.kd);
       gl.uniform4fv(U.uBound, f.bound);
       gl.uniform1f(U.uDay, f.day);
