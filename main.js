@@ -24,9 +24,9 @@ const R0 = 0.6;    // raio de cada esfera na abertura
 const RM = 0.7;    // raio da esfera fundida
 const SERVICE_AT = [0.61, 0.642, 0.674, 0.706];
 
-function start() {
-  const scene = createScene(document.querySelector(".scene"));
-  if (!scene) return; // sem WebGL2: fica a versão empilhada
+function start(force) {
+  const scene = createScene(document.querySelector(".scene"), force);
+  if (!scene) return false; // sem WebGL2 ou sem placa de vídeo: fica a versão empilhada
 
   root.classList.add("is-live");
   const chapters = $$(".chapter").map((el) => ({
@@ -188,8 +188,8 @@ function start() {
     S.t += dt;
 
     // qualidade adaptativa: baixa a resolução se o aparelho não acompanhar
-    if (ms > 27 && ms < 250) slow++; else slow = Math.max(0, slow - 0.5);
-    if (slow > 18 && S.scale > 0.5) { S.scale = Math.max(0.5, S.scale * 0.82); slow = 0; scene.resize(S.w, S.h, S.scale); }
+    if (ms > 27) slow += ms > 120 ? 6 : 1; else slow = Math.max(0, slow - 0.5);
+    if (slow > 18 && S.scale > 0.4) { S.scale = Math.max(0.4, S.scale * 0.82); slow = 0; scene.resize(S.w, S.h, S.scale); }
 
     const prev = S.p;
     S.p += (progress() - S.p) * (1 - Math.exp(-dt * 5.5));
@@ -207,19 +207,20 @@ function start() {
   document.addEventListener("visibilitychange", wake);
   scene.onLost(() => { cancelAnimationFrame(raf); root.classList.remove("is-live", "is-ready", "is-day"); });
   wake();
+  return true;
 }
 
-// Quem desliga animações no aparelho vê a versão parada, com um botão para ligar o filme.
+// Quem desliga animações ou não tem placa de vídeo vê a versão parada, com um botão para ligar o filme.
 const KEY = "twogo-movimento";
 const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-if (!reduced.matches || saved() === "1" || /[?&]movimento=1/.test(location.search)) start();
-else {
+const asked = saved() === "1" || /[?&]movimento=1/.test(location.search);
+if (!((asked || !reduced.matches) && start(asked)) && window.WebGL2RenderingContext) {
   const b = document.querySelector(".motion");
   b.hidden = false;
   b.addEventListener("click", () => {
     try { localStorage.setItem(KEY, "1"); } catch { /* navegação privada */ }
     b.hidden = true;
     scrollTo(0, 0);
-    start();
+    start(true);
   });
 }

@@ -24,7 +24,8 @@ A velocidade da rolagem estica o metal (*go*).
 
 ## Acessibilidade e desempenho
 
-- Sem WebGL2 ou com "reduzir movimento" ligado no aparelho, abre a versão parada, com o botão "Ver com movimento". `?movimento=1` força o filme.
+- Sem placa de vídeo, sem WebGL2 ou com "reduzir movimento" ligado no aparelho, abre a versão parada, com o botão "Ver com movimento". `?movimento=1` força o filme.
+- O PageSpeed roda sem placa de vídeo, então mede a versão parada; a nota de SEO fica baixa enquanto houver `noindex`.
 - A resolução da cena cai sozinha se o aparelho não acompanhar, e a cena para com a aba escondida.
 
 ## Provisório (falta o material da Twogo)

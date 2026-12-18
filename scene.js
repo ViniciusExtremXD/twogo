@@ -149,9 +149,14 @@ void main() {
   o = vec4(col, 1.0);
 }`;
 
-export function createScene(canvas) {
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
+// force: aceita até desenho sem placa de vídeo (lento), quando a pessoa pede o filme
+export function createScene(canvas, force) {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !force });
   if (!gl) return null;
+  // nem todo navegador avisa que está desenhando pelo processador: confere pelo nome da placa
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  if (!force && /swiftshader|llvmpipe|software|basic render/i.test(gpu)) return null;
 
   const compile = (type, src) => {
     const s = gl.createShader(type);
