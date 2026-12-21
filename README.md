@@ -26,7 +26,7 @@ A velocidade da rolagem estica o metal (*go*).
 
 ## Acessibilidade e desempenho
 
-- Sem placa de vídeo, sem WebGL2 ou com "reduzir movimento" ligado no aparelho, abre a versão parada, com o botão "Ver com movimento". `?movimento=1` força o filme.
+- O filme sempre liga, mesmo com "reduzir movimento" no aparelho (decisão do Vinícius, 21/12/2026). Só abre a versão parada quem não tem WebGL2 ou placa de vídeo; `?movimento=1` força o filme até sem placa.
 - O PageSpeed roda sem placa de vídeo, então mede a versão parada; a nota de SEO fica baixa enquanto houver `noindex`.
 - Celular e tablet abrem a cena leve e um filme mais curto. O computador começa na completa e passa para a leve se engasgar.
 - A resolução da cena cai sozinha se o aparelho não acompanhar, e a cena para com a aba escondida.

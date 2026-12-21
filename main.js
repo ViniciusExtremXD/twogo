@@ -14,7 +14,6 @@ import { createScene } from "./scene.js";
 import { createLite } from "./scene-lite.js";
 
 const root = document.documentElement;
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const stacked = matchMedia("(max-width: 860px) and (orientation: portrait)"); // metal em cima, texto embaixo
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -264,17 +263,6 @@ function start(force) {
   return true;
 }
 
-// Quem desliga animações ou não tem placa de vídeo vê a versão parada, com um botão para ligar o filme.
-const KEY = "twogo-movimento";
-const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-const asked = saved() === "1" || /[?&]movimento=1/.test(location.search);
-if (!((asked || !reduced.matches) && start(asked)) && window.WebGL2RenderingContext) {
-  const b = document.querySelector(".motion");
-  b.hidden = false;
-  b.addEventListener("click", () => {
-    try { localStorage.setItem(KEY, "1"); } catch { /* navegação privada */ }
-    b.hidden = true;
-    scrollTo(0, 0);
-    start(true);
-  });
-}
+// O filme sempre liga, mesmo com "reduzir movimento" no aparelho. Só fica parado quem não tem WebGL2 ou placa de vídeo.
+// ?movimento=1 força o filme até sem placa (para teste).
+start(/[?&]movimento=1/.test(location.search));
